@@ -13,6 +13,10 @@ export default defineWorkersProject(async () => {
       setupFiles: ["./tests/worker/apply-migrations.ts"],
       poolOptions: {
         workers: {
+          // Per-test isolated storage cannot pop DO-SQLite's `.sqlite-shm` WAL
+          // file (a known vitest-pool-workers issue). Our tests isolate by using
+          // a unique DO name per case, so we disable isolated storage instead.
+          isolatedStorage: false,
           wrangler: { configPath: "./wrangler.jsonc" },
           miniflare: {
             bindings: { TEST_MIGRATIONS: migrations },
