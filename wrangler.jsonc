@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "taskloop",
+  "main": "workers/app.ts",
+  "compatibility_date": "2026-06-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "TASK_AGENT", "class_name": "TaskAgentDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TaskAgentDO"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "taskloop",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "ai": { "binding": "AI" },
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "https://YOURTEAM.cloudflareaccess.com",
+    "ACCESS_AUD": "set-via-wrangler-secret-or-var",
+    "ALLOW_LOCAL_DEV_AUTH": "true"
+  }
+}
