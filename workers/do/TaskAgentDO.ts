@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../types";
 import { DDL_STATEMENTS } from "./ddl";
-import type { DayConfigRow, TaskRow } from "./schema";
+import type { DayConfigRow, TaskRow, SubtaskRow } from "./schema";
 import { DAY } from "../../shared/constants";
-import { IntakeSchema, type Intake } from "../../shared/schemas";
+import { IntakeSchema, type Intake, type PlanResult } from "../../shared/schemas";
 import { newId } from "../../shared/ids";
 import { nowSec } from "../../shared/time";
 
@@ -73,5 +73,48 @@ export class TaskAgentDO extends DurableObject<Env> {
         "SELECT * FROM tasks WHERE status IN ('captured','planned') ORDER BY COALESCE(due_date, 9e18), created_at",
       )
       .toArray() as unknown as TaskRow[];
+  }
+
+  async applyPlan(taskId: string, plan: PlanResult): Promise<SubtaskRow[]> {
+    if (plan.needs_clarification) throw new Error("applyPlan called with a clarification result");
+    const created: SubtaskRow[] = [];
+    plan.subtasks.forEach((st, i) => {
+      const row: SubtaskRow = {
+        id: newId(),
+        task_id: taskId,
+        title: st.title,
+        estimated_blocks: st.estimated_blocks,
+        tags: JSON.stringify(st.tags),
+        order_index: i,
+        confidence: st.confidence,
+        created_at: nowSec(),
+      };
+      this.sql.exec(
+        `INSERT INTO subtasks (id,task_id,title,estimated_blocks,tags,order_index,confidence,created_at)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        row.id,
+        row.task_id,
+        row.title,
+        row.estimated_blocks,
+        row.tags,
+        row.order_index,
+        row.confidence,
+        row.created_at,
+      );
+      created.push(row);
+    });
+    this.sql.exec(
+      "UPDATE tasks SET status='planned', overall_confidence=?, rationale=? WHERE id=?",
+      plan.overall_confidence,
+      plan.rationale,
+      taskId,
+    );
+    return created;
+  }
+
+  async getSubtasks(taskId: string): Promise<SubtaskRow[]> {
+    return this.sql
+      .exec("SELECT * FROM subtasks WHERE task_id=? ORDER BY order_index", taskId)
+      .toArray() as unknown as SubtaskRow[];
   }
 }
