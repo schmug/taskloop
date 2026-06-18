@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "taskloop",
+  "main": "workers/app.ts",
+  "compatibility_date": "2025-09-06",
+  "compatibility_flags": ["nodejs_compat"],
+  // NOTE: The static-assets (ASSETS) binding + SPA serving is provided by the
+  // @cloudflare/vite-plugin at dev/build time (see vite.config.ts). It is kept
+  // out of wrangler.jsonc so the Vitest workers pool does not require a built
+  // ./dist/client directory to exist before tests run.
+  "durable_objects": {
+    "bindings": [{ "name": "TASK_AGENT", "class_name": "TaskAgentDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TaskAgentDO"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "taskloop",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "ai": { "binding": "AI" },
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "https://YOURTEAM.cloudflareaccess.com",
+    "ACCESS_AUD": "set-via-wrangler-secret-or-var",
+    "ALLOW_LOCAL_DEV_AUTH": "true"
+  }
+}
