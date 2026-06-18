@@ -161,7 +161,7 @@ export class TaskAgentDO extends DurableObject<Env> {
          WHERE t.status = 'planned'
            AND s.id NOT IN (SELECT subtask_id FROM blocks WHERE subtask_id IS NOT NULL)`,
       )
-      .toArray() as Array<Placeable & { title: string }>;
+      .toArray() as unknown as Array<Placeable & { title: string }>;
 
     const { placements, backlog } = place(rows, occupied, cfg.slots);
     for (const p of placements) {
