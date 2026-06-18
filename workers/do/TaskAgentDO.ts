@@ -6,6 +6,8 @@ import { DAY } from "../../shared/constants";
 import { IntakeSchema, type Intake, type PlanResult } from "../../shared/schemas";
 import { newId } from "../../shared/ids";
 import { nowSec } from "../../shared/time";
+import { buildMessages } from "../agent/prompt";
+import { callModel } from "../agent/plan";
 
 export class TaskAgentDO extends DurableObject<Env> {
   sql: SqlStorage;
@@ -116,5 +118,22 @@ export class TaskAgentDO extends DurableObject<Env> {
     return this.sql
       .exec("SELECT * FROM subtasks WHERE task_id=? ORDER BY order_index", taskId)
       .toArray() as unknown as SubtaskRow[];
+  }
+
+  /** Run the model for a captured task. Returns the PlanResult; persists subtasks if it is a plan. */
+  async planTask(taskId: string, answers: string[] = []): Promise<PlanResult> {
+    const task = this.sql.exec("SELECT * FROM tasks WHERE id=?", taskId).one() as unknown as TaskRow;
+    const intake = {
+      title: task.title,
+      priority: task.priority,
+      due_date: task.due_date,
+      hard_constraint: task.hard_constraint,
+      estimated_blocks: task.estimated_blocks,
+    };
+    const result = await callModel(this.env.AI, buildMessages(intake as any, answers));
+    if (!result.needs_clarification) {
+      await this.applyPlan(taskId, result);
+    }
+    return result;
   }
 }
