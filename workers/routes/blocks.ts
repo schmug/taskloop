@@ -33,3 +33,7 @@ blockRoutes.patch("/blocks/:id", async (c) => {
     return c.json(err("conflict", (e as Error).message), 409);
   }
 });
+
+blockRoutes.delete("/blocks/:id", async (c) => {
+  return c.json(ok(await c.get("stub").deleteBlock(c.req.param("id"))));
+});

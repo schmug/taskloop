@@ -238,6 +238,11 @@ export class TaskAgentDO extends DurableObject<Env> {
     return row as unknown as BlockRow;
   }
 
+  async deleteBlock(id: string): Promise<{ deleted: boolean }> {
+    this.sql.exec("DELETE FROM blocks WHERE id=?", id);
+    return { deleted: true };
+  }
+
   async getDay(day: string): Promise<DayView> {
     const config = await this.getDayConfig();
     const blocks = this.sql
