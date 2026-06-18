@@ -8,6 +8,14 @@ import { newId } from "../../shared/ids";
 import { nowSec } from "../../shared/time";
 import { buildMessages } from "../agent/prompt";
 import { callModel } from "../agent/plan";
+import { place, type Placeable } from "../scheduler/place";
+import type { BlockRow } from "./schema";
+
+export interface DayView {
+  config: DayConfigRow;
+  blocks: BlockRow[];
+  backlog: SubtaskRow[];
+}
 
 export class TaskAgentDO extends DurableObject<Env> {
   sql: SqlStorage;
@@ -135,5 +143,68 @@ export class TaskAgentDO extends DurableObject<Env> {
       await this.applyPlan(taskId, result);
     }
     return result;
+  }
+
+  async schedule(day: string): Promise<{ placed: number; backlog: number }> {
+    const cfg = await this.getDayConfig();
+    const occupied = (
+      this.sql.exec("SELECT slot_index FROM blocks WHERE day=?", day).toArray() as {
+        slot_index: number;
+      }[]
+    ).map((r) => r.slot_index);
+
+    const rows = this.sql
+      .exec(
+        `SELECT s.id AS subtaskId, s.estimated_blocks AS blocks, s.title AS title,
+                t.due_date AS dueDate, s.created_at AS createdAt
+         FROM subtasks s JOIN tasks t ON t.id = s.task_id
+         WHERE t.status = 'planned'
+           AND s.id NOT IN (SELECT subtask_id FROM blocks WHERE subtask_id IS NOT NULL)`,
+      )
+      .toArray() as Array<Placeable & { title: string }>;
+
+    const { placements, backlog } = place(rows, occupied, cfg.slots);
+    for (const p of placements) {
+      const title = rows.find((r) => r.subtaskId === p.subtaskId)!.title;
+      for (const slot of p.slotIndices) {
+        this.sql.exec(
+          `INSERT INTO blocks (id,subtask_id,day,slot_index,kind,origin,title,created_at) VALUES (?,?,?,?,?,?,?,?)`,
+          newId(),
+          p.subtaskId,
+          day,
+          slot,
+          "focus",
+          "agent",
+          title,
+          nowSec(),
+        );
+      }
+    }
+    // A task is 'scheduled' once none of its subtasks remain unblocked.
+    this.sql.exec(
+      `UPDATE tasks SET status='scheduled'
+       WHERE status='planned'
+         AND id NOT IN (
+           SELECT s.task_id FROM subtasks s
+           WHERE s.id NOT IN (SELECT subtask_id FROM blocks WHERE subtask_id IS NOT NULL)
+         )`,
+    );
+    return { placed: placements.length, backlog: backlog.length };
+  }
+
+  async getDay(day: string): Promise<DayView> {
+    const config = await this.getDayConfig();
+    const blocks = this.sql
+      .exec("SELECT * FROM blocks WHERE day=? ORDER BY slot_index", day)
+      .toArray() as unknown as BlockRow[];
+    const backlog = this.sql
+      .exec(
+        `SELECT s.* FROM subtasks s JOIN tasks t ON t.id = s.task_id
+         WHERE t.status = 'planned'
+           AND s.id NOT IN (SELECT subtask_id FROM blocks WHERE subtask_id IS NOT NULL)
+         ORDER BY COALESCE(t.due_date, 9e18), s.created_at`,
+      )
+      .toArray() as unknown as SubtaskRow[];
+    return { config, blocks, backlog };
   }
 }
