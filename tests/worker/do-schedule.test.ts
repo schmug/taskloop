@@ -28,4 +28,20 @@ describe("schedule + getDay", () => {
     const backlog = await s.getBacklog();
     expect(backlog.find((t) => t.id === task.id)).toBeUndefined(); // now 'scheduled'
   });
+
+  it("leaves unplaceable subtasks in the backlog and does not overwrite human slots", async () => {
+    const s = stub("sched-2");
+    // human occupies slot 0
+    await s.addHumanBlock({ day: DAY, slot_index: 0, title: "Standup" });
+    const task = await s.createTask({ title: "Fill the day" });
+    const many = Array.from({ length: 8 }, (_, i) => [`s${i}`, 1] as [string, 1]);
+    await s.applyPlan(task.id, planFor(many));
+
+    await s.schedule(DAY);
+    const view = await s.getDay(DAY);
+    // 1 human + 7 agent = 8 slots full; 1 subtask overflows to backlog
+    expect(view.blocks.filter((b) => b.origin === "agent")).toHaveLength(7);
+    expect(view.blocks.find((b) => b.slot_index === 0)!.origin).toBe("human");
+    expect(view.backlog).toHaveLength(1);
+  });
 });

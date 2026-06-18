@@ -4,6 +4,7 @@ import { resolveEmail, AuthError } from "./auth";
 import { resolveUser } from "./users";
 import { tasksRoutes } from "./routes/tasks";
 import { dayRoutes } from "./routes/day";
+import { blockRoutes } from "./routes/blocks";
 
 export { TaskAgentDO } from "./do/TaskAgentDO";
 
@@ -29,6 +30,7 @@ app.use("/api/*", async (c, next) => {
 
 app.route("/api", tasksRoutes);
 app.route("/api", dayRoutes);
+app.route("/api", blockRoutes);
 
 // SPA fallback: anything non-/api serves the built assets.
 app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));

@@ -192,6 +192,39 @@ export class TaskAgentDO extends DurableObject<Env> {
     return { placed: placements.length, backlog: backlog.length };
   }
 
+  private slotTaken(day: string, slot: number, exceptId?: string): boolean {
+    const rows = this.sql
+      .exec("SELECT id FROM blocks WHERE day=? AND slot_index=?", day, slot)
+      .toArray() as { id: string }[];
+    return rows.some((r) => r.id !== exceptId);
+  }
+
+  async addHumanBlock(input: { day: string; slot_index: number; title: string }): Promise<BlockRow> {
+    if (this.slotTaken(input.day, input.slot_index)) throw new Error("slot occupied");
+    const row: BlockRow = {
+      id: newId(),
+      subtask_id: null,
+      day: input.day,
+      slot_index: input.slot_index,
+      kind: "focus",
+      origin: "human",
+      title: input.title,
+      created_at: nowSec(),
+    };
+    this.sql.exec(
+      `INSERT INTO blocks (id,subtask_id,day,slot_index,kind,origin,title,created_at) VALUES (?,?,?,?,?,?,?,?)`,
+      row.id,
+      row.subtask_id,
+      row.day,
+      row.slot_index,
+      row.kind,
+      row.origin,
+      row.title,
+      row.created_at,
+    );
+    return row;
+  }
+
   async getDay(day: string): Promise<DayView> {
     const config = await this.getDayConfig();
     const blocks = this.sql
