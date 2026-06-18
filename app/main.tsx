@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "./index.css";
+import { Day } from "./routes/Day";
+import "./index.css"; // Tailwind entry
 
-// Placeholder root — replaced by the Day view in Task D5.
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <div className="p-6 text-sm text-zinc-500">TaskLoop — scaffolding</div>
+    <Day />
   </StrictMode>,
 );
