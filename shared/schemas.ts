@@ -8,6 +8,8 @@ export const IntakeSchema = z.object({
   hard_constraint: z.string().max(500).nullable().optional(),
 });
 export type Intake = z.infer<typeof IntakeSchema>;
+// Input shape (pre-defaults): callers may omit `priority`; the schema fills it.
+export type IntakeInput = z.input<typeof IntakeSchema>;
 
 export const PlanSubtaskSchema = z.object({
   title: z.string().min(1).max(300),

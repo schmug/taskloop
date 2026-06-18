@@ -3,7 +3,7 @@ import type { Env } from "../types";
 import { DDL_STATEMENTS } from "./ddl";
 import type { DayConfigRow, TaskRow, SubtaskRow } from "./schema";
 import { DAY } from "../../shared/constants";
-import { IntakeSchema, type Intake, type PlanResult } from "../../shared/schemas";
+import { IntakeSchema, type IntakeInput, type PlanResult } from "../../shared/schemas";
 import { newId } from "../../shared/ids";
 import { nowSec } from "../../shared/time";
 import { buildMessages } from "../agent/prompt";
@@ -36,7 +36,7 @@ export class TaskAgentDO extends DurableObject<Env> {
       .one() as unknown as DayConfigRow;
   }
 
-  async createTask(input: Intake): Promise<TaskRow> {
+  async createTask(input: IntakeInput): Promise<TaskRow> {
     const parsed = IntakeSchema.parse(input);
     const row: TaskRow = {
       id: newId(),
