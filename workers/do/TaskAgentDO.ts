@@ -225,6 +225,19 @@ export class TaskAgentDO extends DurableObject<Env> {
     return row;
   }
 
+  async moveBlock(input: { id: string; day: string; slot_index: number }): Promise<BlockRow> {
+    if (this.slotTaken(input.day, input.slot_index, input.id)) throw new Error("slot occupied");
+    this.sql.exec(
+      "UPDATE blocks SET day=?, slot_index=?, origin='human' WHERE id=?",
+      input.day,
+      input.slot_index,
+      input.id,
+    );
+    const row = this.sql.exec("SELECT * FROM blocks WHERE id=?", input.id).one();
+    if (!row) throw new Error("block not found");
+    return row as unknown as BlockRow;
+  }
+
   async getDay(day: string): Promise<DayView> {
     const config = await this.getDayConfig();
     const blocks = this.sql

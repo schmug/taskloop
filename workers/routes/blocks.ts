@@ -21,3 +21,15 @@ blockRoutes.post("/blocks", async (c) => {
     return c.json(err("conflict", (e as Error).message), 409);
   }
 });
+
+const MoveBlock = z.object({ day: z.string(), slot_index: z.number().int().min(0) });
+
+blockRoutes.patch("/blocks/:id", async (c) => {
+  const parsed = MoveBlock.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("bad_input", parsed.error.message), 400);
+  try {
+    return c.json(ok(await c.get("stub").moveBlock({ id: c.req.param("id"), ...parsed.data })));
+  } catch (e) {
+    return c.json(err("conflict", (e as Error).message), 409);
+  }
+});
