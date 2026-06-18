@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute taskloop --local --file=migrations/d1/0001_users.sql",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

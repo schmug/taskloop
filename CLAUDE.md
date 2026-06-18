@@ -33,6 +33,25 @@ auto-blocks a mock single-day calendar (45-min focus + 15-min break, 8 slots/day
 - `npm test` — full Vitest suite (live Workers AI test is opt-in; skipped unless `RUN_AI_TESTS=true`).
 - `npm run typecheck` — `tsc --noEmit`.
 - `npm run dev` — Vite + Cloudflare plugin dev server.
+- `npm run db:local` — apply the D1 `users` migration to the local dev database (run once before first `dev`).
+
+## Local dev / smoke setup
+- The Vitest worker pool applies `migrations/d1` automatically (via `readD1Migrations` +
+  `applyD1Migrations` in `tests/worker/apply-migrations.ts`), so tests need no manual DB setup.
+- For a live dev server, apply the migration once: `npm run db:local`, then `npm run dev`.
+  Auth uses the env-gated dev bypass: send `X-Dev-Email: you@example.com` on `/api/*` requests
+  (enabled by `ALLOW_LOCAL_DEV_AUTH=true` in `wrangler.jsonc`).
+- The static-assets (`ASSETS`) binding + SPA serving come from `@cloudflare/vite-plugin` at
+  dev/build time; it is intentionally not in `wrangler.jsonc` so the Vitest pool needs no built
+  `dist/client`. `npm run build` emits the deploy-ready worker + assets under `dist/`.
+
+## Test harness notes
+- `vitest.config.ts` composes two projects from separate files: `vitest.workers.config.ts`
+  (`defineWorkersProject`, runs in workerd) and `vitest.app.config.ts` (jsdom). Wrapping only the
+  top-level config does NOT propagate the workers pool into nested projects.
+- The worker project runs with `isolatedStorage: false` + `singleWorker: true`: per-test isolated
+  storage cannot pop DO-SQLite's `.sqlite-shm` WAL file, and a single runtime keeps the shared
+  D1 `d1_migrations` table from racing. Tests stay independent by using a unique DO name per case.
 
 ## Scope (v0)
 Build ONLY the core loop (structured intake → clarify-if-ambiguous → decompose → tag →
