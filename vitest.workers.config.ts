@@ -17,6 +17,10 @@ export default defineWorkersProject(async () => {
           // file (a known vitest-pool-workers issue). Our tests isolate by using
           // a unique DO name per case, so we disable isolated storage instead.
           isolatedStorage: false,
+          // With shared (non-isolated) storage, run every worker-project file in
+          // one runtime so D1 migration application and storage access serialize
+          // (parallel workers would race the shared d1_migrations table).
+          singleWorker: true,
           wrangler: { configPath: "./wrangler.jsonc" },
           miniflare: {
             bindings: { TEST_MIGRATIONS: migrations },
